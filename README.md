@@ -6,33 +6,33 @@ A PyTorch implementation of a physics-informed neural network (PINN) for the one
 
 The one-dimensional viscous Burgers' equation is
 
-\[
+$$
 \frac{\partial u}{\partial t}
 +u\frac{\partial u}{\partial x}
 -\nu\frac{\partial^2 u}{\partial x^2}=0,
 \qquad (t,x)\in[0,1]\times[-1,1],
-\]
+$$
 
 where the viscosity is
 
-\[
+$$
 \nu=\frac{0.01}{\pi}.
-\]
+$$
 
 The initial condition is
 
-\[
+$$
 u(0,x)=-\sin(\pi x), \qquad -1\leq x\leq 1,
-\]
+$$
 
 and the Dirichlet boundary conditions are
 
-\[
+$$
 u(t,-1)=0,\qquad u(t,1)=0,
 \qquad 0\leq t\leq 1.
-\]
+$$
 
-The PINN approximates the solution \(u(t,x)\) by a neural network and penalizes violations of the initial condition, boundary conditions, and governing PDE.
+The PINN approximates the solution $u(t,x)$ by a neural network and penalizes violations of the initial condition, boundary conditions, and governing PDE.
 
 ## Methodology
 
@@ -42,23 +42,23 @@ The PINN approximates the solution \(u(t,x)\) by a neural network and penalizes 
 - Four hidden layers, each containing 50 neurons.
 - `tanh` activation functions.
 - Xavier-normal weight initialization and zero bias initialization.
-- Network input: time \(t\) and spatial coordinate \(x\); output: predicted solution \(u(t,x)\).
+- Network input: time $t$ and spatial coordinate $x$; output: predicted solution $u(t,x)$.
 
 ### Automatic differentiation and PDE residual
 
 PyTorch autograd is used to calculate
 
-\[
+$$
 u_t=\frac{\partial u}{\partial t},\qquad
 u_x=\frac{\partial u}{\partial x},\qquad
 u_{xx}=\frac{\partial^2 u}{\partial x^2}.
-\]
+$$
 
 The PDE residual is
 
-\[
+$$
 f(t,x)=u_t+u\,u_x-\nu u_{xx}.
-\]
+$$
 
 ### Training data and loss
 
@@ -67,46 +67,46 @@ The notebook uses:
 - 200 initial-condition points.
 - 200 time points on each boundary (400 boundary evaluations in total).
 - 15,000 uniformly sampled interior collocation points.
-- 10,000 additional collocation points sampled around \(x=0\), where steep gradients develop.
+- 10,000 additional collocation points sampled around $x=0$, where steep gradients develop.
 
 The total loss is the sum of the three mean-squared-error terms:
 
-\[
+$$
 \mathcal{L}
 =\mathcal{L}_{\mathrm{IC}}
 +\mathcal{L}_{\mathrm{BC}}
 +\mathcal{L}_{\mathrm{PDE}},
-\]
+$$
 
 where
 
-\[
+$$
 \mathcal{L}_{\mathrm{IC}}
 =\frac{1}{N_u}\sum_{i=1}^{N_u}
 \left|u_\theta(0,x_i)-u_0(x_i)\right|^2,
-\]
+$$
 
-\[
+$$
 \mathcal{L}_{\mathrm{BC}}
 =\frac{1}{N_b}\sum_{i=1}^{N_b}
 \left|u_\theta(t_i,-1)\right|^2
 +\frac{1}{N_b}\sum_{i=1}^{N_b}
 \left|u_\theta(t_i,1)\right|^2,
-\]
+$$
 
 and
 
-\[
+$$
 \mathcal{L}_{\mathrm{PDE}}
 =\frac{1}{N_f}\sum_{i=1}^{N_f}
 \left|f(t_i^{(f)},x_i^{(f)})\right|^2.
-\]
+$$
 
 ### Optimization
 
 Training uses a two-stage optimization schedule:
 
-1. Adam optimizer for 5,000 epochs, with learning rate \(10^{-3}\).
+1. Adam optimizer for 5,000 epochs, with learning rate $10^{-3}$.
 2. L-BFGS fine-tuning, using PyTorch's L-BFGS optimizer with strong-Wolfe line search.
 
 The L-BFGS configuration in the notebook uses `max_iter=5000`, `history_size=50`, `tolerance_grad=1e-7`, and `tolerance_change=1e-9`.
@@ -118,22 +118,22 @@ To assess the PINN approximation, the notebook computes a separate numerical ref
 - Central finite differences are used for the first and second spatial derivatives.
 - The resulting semi-discrete system of ODEs is integrated using SciPy's BDF method (`solve_ivp`).
 - The reference grid contains 401 spatial points and 100 time points.
-- The BDF solver uses relative tolerance \(10^{-7}\) and absolute tolerance \(10^{-9}\).
+- The BDF solver uses relative tolerance $10^{-7}$ and absolute tolerance $10^{-9}$.
 
 **The finite-difference/BDF solution is a numerical reference, not an exact analytical solution.** Its discretization error has not been quantified through a spatial grid-refinement study.
 
 ### Recorded validation results
 
-The included notebook run reports the following errors on the \(100\times401\) space-time evaluation grid:
+The included notebook run reports the following errors on the $100\times401$ space-time evaluation grid:
 
 | Metric | Recorded value |
 |---|---:|
-| Relative \(L^2\) error | \(9.266610\times10^{-3}\) |
-| Mean squared error (MSE) | \(3.234446\times10^{-5}\) |
-| Root mean squared error (RMSE) | \(5.687219\times10^{-3}\) |
-| Maximum absolute error | \(1.243588\times10^{-1}\) |
+| Relative $L^2$ error | $9.266610\times10^{-3}$ |
+| Mean squared error (MSE) | $3.234446\times10^{-5}$ |
+| Root mean squared error (RMSE) | $5.687219\times10^{-3}$ |
+| Maximum absolute error | $1.243588\times10^{-1}$ |
 
-The relative \(L^2\) error is approximately **0.93%**. The larger maximum absolute error indicates that the discrepancy is not uniform across the domain and is more pronounced in localized regions, particularly around steep gradients. The error visualization should therefore be considered alongside the global metrics.
+The relative $L^2$ error is approximately **0.93%**. The larger maximum absolute error indicates that the discrepancy is not uniform across the domain and is more pronounced in localized regions, particularly around steep gradients. The error visualization should therefore be considered alongside the global metrics.
 
 These values correspond to the saved notebook run. Re-execution can produce slightly different results depending on hardware, software versions, and numerical execution details.
 
